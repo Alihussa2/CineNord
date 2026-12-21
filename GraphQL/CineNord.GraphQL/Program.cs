@@ -15,6 +15,7 @@ builder.Services.AddDbContext<AuthDbContext>(o =>
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
     ConnectionMultiplexer.Connect(builder.Configuration.GetConnectionString("Redis")!));
 builder.Services.AddSingleton<ShardRouter>();
+builder.Services.AddSingleton<ShardRepository>();
 builder.Services.AddSingleton<TokenService>();
 
 // Bearer-token-login: tokenet slaas op (som SHA-256-hash) i Redis
