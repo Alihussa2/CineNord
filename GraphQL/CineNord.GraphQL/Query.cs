@@ -1,11 +1,29 @@
+using CineNord.GraphQL.Models;
 using CineNord.GraphQL.Sharding;
+using CineNord.GraphQL.Validation;
 
 namespace CineNord.GraphQL;
 
 public class Query
 {
-    public string Hello() => "CineNord GraphQL koerer";
+    // Query 1: en kunde ud fra id. ShardRouter finder selv den rigtige shard.
+    public Task<Customer?> Customer(Guid id, [Service] ShardRepository repo) =>
+        repo.GetCustomerAsync(id);
 
-    // Viser hvilken shard en kunde ville havne i
-    public int ShardFor(Guid customerId, ShardRouter router) => router.GetShardIndex(customerId);
+    // Query 2: soeg i anmeldelser paa tvaers af alle 3 shards, med paginering.
+    public Task<IReadOnlyList<Review>> Reviews(
+        [Service] ShardRepository repo,
+        string? movieTitle = null,
+        int? minRating = null,
+        int skip = 0,
+        int take = 10)
+    {
+        var title = InputValidator.OptionalText(movieTitle, "movieTitle", 200);
+        if (minRating is not null) InputValidator.Rating(minRating.Value);
+        var (s, t) = InputValidator.Paging(skip, take);
+        return repo.SearchReviewsAsync(title, minRating, s, t);
+    }
+
+    // Hjaelpefelt til demo: hvilken shard et id ville havne i.
+    public int ShardFor(Guid customerId, [Service] ShardRouter router) => router.GetShardIndex(customerId);
 }
