@@ -1,0 +1,47 @@
+﻿body {
+    font-family: system-ui, sans-serif;
+    max-width: 800px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+    color: #222;
+}
+
+.controls {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.controls input {
+    width: 5rem;
+}
+
+#status {
+    font-weight: bold;
+}
+
+.counts {
+    display: flex;
+    gap: 1.5rem;
+    margin: 1rem 0;
+}
+
+#log {
+    list-style: none;
+    padding: 0;
+    max-height: 400px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+}
+
+#log li {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid #eee;
+    font-family: monospace;
+}
+
+.held { color: #b26a00; }
+.booked { color: #1a7f37; }
+.released { color: #555; }
+.error { color: #c62828; }
