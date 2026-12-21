@@ -84,6 +84,33 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// Sikkerheds- og cache-headers på alle svar fra API'et
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/v1"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            var headers = context.Response.Headers;
+            headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+            headers.XContentTypeOptions = "nosniff";
+
+            // Links afhænger af, om man er logget ind, så cachen skal skelne mellem dem
+            headers.Vary = "Authorization";
+
+            // Kun GET-svar til gæster må caches (60 sekunder)
+            var canCache = HttpMethods.IsGet(context.Request.Method)
+                && context.Response.StatusCode == 200
+                && !context.Request.Headers.ContainsKey("Authorization");
+            headers.CacheControl = canCache ? "public, max-age=60" : "no-store";
+
+            return Task.CompletedTask;
+        });
+    }
+
+    await next();
+});
+
 app.UseAuthentication();   // hvem er du?
 app.UseAuthorization();    // hvad må du?
 
