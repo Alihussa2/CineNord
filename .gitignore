@@ -12,3 +12,7 @@ riderModule.iml
 # OS
 .DS_Store
 Thumbs.db
+
+# Python-tests
+__pycache__/
+.pytest_cache/
