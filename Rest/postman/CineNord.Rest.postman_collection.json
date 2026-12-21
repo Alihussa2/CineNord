@@ -701,8 +701,64 @@
                 "exec": [
                   "pm.test(\"Status er 400\", () => pm.response.to.have.status(400));",
                   "const body = pm.response.json();",
-                  "pm.test(\"Har en fejlbesked\", () => {",
-                  "    pm.expect(body.error).to.be.a(\"string\");",
+                  "pm.test(\"Fejlen peger på page\", () => {",
+                  "    pm.expect(Object.keys(body.errors).map(k => k.toLowerCase())).to.include(\"page\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NEG For stor side giver 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/cinemas?size=101",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status er 400\", () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlen peger på size\", () => {",
+                  "    pm.expect(Object.keys(body.errors).map(k => k.toLowerCase())).to.include(\"size\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NEG Ugyldigt genre-filter giver 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/movies?genre=findes-ikke",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status er 400\", () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlen peger på genre\", () => {",
+                  "    pm.expect(Object.keys(body.errors).map(k => k.toLowerCase())).to.include(\"genre\");",
                   "});"
                 ]
               }
@@ -853,6 +909,42 @@
                   "const body = pm.response.json();",
                   "pm.test(\"Ændringen er gemt\", () => {",
                   "    pm.expect(body.title).to.eql(\"Postman Testfilm 2\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kunde ser ikke update og delete",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/movies/1",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{kundeToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status er 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Kun links, kunden må bruge\", () => {",
+                  "    pm.expect(body._links).to.include.keys(\"self\", \"screenings\");",
+                  "    pm.expect(body._links).to.not.have.any.keys(\"update\", \"delete\");",
                   "});"
                 ]
               }

@@ -12,15 +12,10 @@ public class RestDbContext(DbContextOptions<RestDbContext> options) : DbContext(
     public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
-    
-    
     {
         modelBuilder.Entity<Screening>()
             .Property(s => s.Price)
             .HasPrecision(8, 2);
-
-        modelBuilder.Entity<Movie>()
-            .HasIndex(m => m.Title);
 
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Username)

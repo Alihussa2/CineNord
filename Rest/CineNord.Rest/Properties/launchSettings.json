@@ -6,7 +6,8 @@
       "launchBrowser": true,
       "applicationUrl": "http://localhost:5101",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Jwt__Key": "BCfnJ9LkQbHLIr3TjU5wF9GxFRl8g8HjJhsYDveYKpyoENAj9t5YQPqfjnJxS3qC"
       },
       "launchUrl": "swagger"
     }

@@ -1,18 +1,21 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace CineNord.Rest.Dtos;
 
 // Det klienten sender ved POST og PUT. Valideres automatisk af [ApiController].
 public class MovieRequest
 {
+    // Bruges også til at tjekke genre-filteret i GET /v1/movies
+    public const string GenrePattern = "^(action|animation|comedy|drama|musical|sci-fi)$";
+    public const string GenreError = "Genre skal være action, animation, comedy, drama, musical eller sci-fi";
+
     [Required]
     [StringLength(200, MinimumLength = 1)]
     [RegularExpression(@"^[^<>]*$", ErrorMessage = "Titlen må ikke indeholde < eller >")]
     public string Title { get; set; } = "";
 
     [Required]
-    [RegularExpression("^(action|animation|comedy|drama|musical|sci-fi)$",
-        ErrorMessage = "Genre skal være action, animation, comedy, drama, musical eller sci-fi")]
+    [RegularExpression(GenrePattern, ErrorMessage = GenreError)]
     public string Genre { get; set; } = "";
 
     [Range(1, 600)]
