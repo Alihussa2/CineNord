@@ -1,0 +1,167 @@
+{
+  "info": {
+    "_postman_id": "bd389422-876e-492c-abd0-152207bd8e16",
+    "name": "CineNord SSE",
+    "description": "Testsuite for CineNord SSE-API'et (port 5106). 1 positiv og 3 negative tests. Kræver at docker compose og CineNord.Sse kører.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 GET seat-events forestilling 7 (positiv)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status er 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Content-Type er text/event-stream\", () =>",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/event-stream\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5106/v1/screenings/7/seat-events?lastEventId=0&maxEvents=3",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "5106",
+          "path": [
+            "v1",
+            "screenings",
+            "7",
+            "seat-events"
+          ],
+          "query": [
+            {
+              "key": "lastEventId",
+              "value": "0"
+            },
+            {
+              "key": "maxEvents",
+              "value": "3"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "02 GET seat-events ukendt forestilling (negativ)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status er 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Fejlbesked nævner forestillingen\", () =>",
+              "    pm.expect(pm.response.json().error).to.include(\"9999\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5106/v1/screenings/9999/seat-events",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "5106",
+          "path": [
+            "v1",
+            "screenings",
+            "9999",
+            "seat-events"
+          ]
+        }
+      }
+    },
+    {
+      "name": "03 GET seat-events ugyldig Last-Event-ID (negativ)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status er 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Fejlbesked forklarer Last-Event-ID\", () =>",
+              "    pm.expect(pm.response.json().error).to.include(\"Last-Event-ID\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Last-Event-ID",
+            "value": "abc"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:5106/v1/screenings/7/seat-events",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "5106",
+          "path": [
+            "v1",
+            "screenings",
+            "7",
+            "seat-events"
+          ]
+        }
+      }
+    },
+    {
+      "name": "04 GET seat-events ugyldig maxEvents (negativ)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status er 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Fejlbesked forklarer maxEvents\", () =>",
+              "    pm.expect(pm.response.json().error).to.include(\"maxEvents\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5106/v1/screenings/7/seat-events?maxEvents=0",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "5106",
+          "path": [
+            "v1",
+            "screenings",
+            "7",
+            "seat-events"
+          ],
+          "query": [
+            {
+              "key": "maxEvents",
+              "value": "0"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
