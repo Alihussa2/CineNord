@@ -1,12 +1,35 @@
 using System.ServiceModel;
+using CineNord.Soap.Faults;
 
 namespace CineNord.Soap.Contracts;
 
-[ServiceContract(Namespace = "http://cinenord.dk/booking")]
+// Kontrakten for SOAP-API'et. SoapCore laver WSDL'en ud fra dette interface:
+//   [ServiceContract]  -> <wsdl:portType> + <wsdl:binding> + <wsdl:service>
+//   [OperationContract] -> en <wsdl:operation> med input- og output-<wsdl:message>
+//   [FaultContract]     -> et <wsdl:fault>-element paa operationen
+[ServiceContract(Namespace = BookingNamespaces.Booking)]
 public interface IBookingService
 {
-    // Bare til at teste opsaetningen. Erstat med GetBooking, GetAvailableSeats,
-    // CreateBooking og CancelBooking (se planen).
+    // ---- Laeser data ----
+
     [OperationContract]
-    string Ping(string message);
+    [FaultContract(typeof(BookingNotFoundFault))]
+    [FaultContract(typeof(InvalidInputFault))]
+    Task<BookingDto> GetBooking(int bookingId);
+
+    [OperationContract]
+    [FaultContract(typeof(InvalidInputFault))]
+    Task<List<SeatDto>> GetAvailableSeats(int screeningId);
+
+    // ---- AEndrer data ----
+
+    [OperationContract]
+    [FaultContract(typeof(SeatAlreadyBookedFault))]
+    [FaultContract(typeof(InvalidInputFault))]
+    Task<BookingDto> CreateBooking(int screeningId, int seatId, string customerEmail);
+
+    [OperationContract]
+    [FaultContract(typeof(BookingNotFoundFault))]
+    [FaultContract(typeof(InvalidInputFault))]
+    Task<BookingDto> CancelBooking(int bookingId);
 }
