@@ -1,4 +1,5 @@
 using CineNord.Rest.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -104,6 +105,7 @@ public class MoviesController(RestDbContext db) : ControllerBase
 
     // POST /v1/movies
     [HttpPost]
+    [Authorize(Roles = "admin")]
     public async Task<IActionResult> CreateMovie(MovieRequest request)
     {
         var movie = new Movie();
@@ -118,6 +120,7 @@ public class MoviesController(RestDbContext db) : ControllerBase
 
     // PUT /v1/movies/5
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "admin")]
     public async Task<IActionResult> UpdateMovie(int id, MovieRequest request)
     {
         var movie = await db.Movies.FindAsync(id);
@@ -132,6 +135,7 @@ public class MoviesController(RestDbContext db) : ControllerBase
 
     // DELETE /v1/movies/5
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "admin")]
     public async Task<IActionResult> DeleteMovie(int id)
     {
         var movie = await db.Movies.FindAsync(id);

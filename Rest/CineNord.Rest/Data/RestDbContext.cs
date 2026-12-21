@@ -9,6 +9,7 @@ public class RestDbContext(DbContextOptions<RestDbContext> options) : DbContext(
     public DbSet<Auditorium> Auditoriums => Set<Auditorium>();
     public DbSet<Movie> Movies => Set<Movie>();
     public DbSet<Screening> Screenings => Set<Screening>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     
@@ -20,6 +21,10 @@ public class RestDbContext(DbContextOptions<RestDbContext> options) : DbContext(
 
         modelBuilder.Entity<Movie>()
             .HasIndex(m => m.Title);
+
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.Username)
+            .IsUnique();
 
         SeedData.Apply(modelBuilder);
         
