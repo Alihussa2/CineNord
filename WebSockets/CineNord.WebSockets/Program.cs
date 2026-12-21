@@ -1,18 +1,31 @@
-using System.Net.WebSockets;
 using CineNord.WebSockets.Data;
+using CineNord.WebSockets.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<WsDbContext>(o =>
+builder.Services.AddDbContextFactory<WsDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddSingleton<SeatBroadcaster>();
+builder.Services.AddSingleton<SeatHoldService>();
+builder.Services.AddSingleton<SeatingSocketHandler>();
+builder.Services.AddHostedService<ExpiredHoldCleaner>();
 
 var app = builder.Build();
 
-app.UseWebSockets();
+// Opretter tabeller og testdata foerste gang
+await using (var scope = app.Services.CreateAsyncScope())
+    await scope.ServiceProvider.GetRequiredService<WsDbContext>().Database.EnsureCreatedAsync();
+
+// Beskytter mod CSRF (Cross-Site WebSocket Hijacking): browsere sender altid Origin, og fremmede sider afvises med 403.
+// Klienter uden Origin, fx Postman, er tilladt.
+var webSocketOptions = new WebSocketOptions();
+foreach (var origin in app.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [])
+    webSocketOptions.AllowedOrigins.Add(origin);
+app.UseWebSockets(webSocketOptions);
 
 // ws://localhost:5105/ws/seating
-app.Map("/ws/seating", async context =>
+app.Map("/ws/seating", async (HttpContext context, SeatingSocketHandler handler) =>
 {
     if (!context.WebSockets.IsWebSocketRequest)
     {
@@ -21,21 +34,7 @@ app.Map("/ws/seating", async context =>
     }
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
-    var buffer = new byte[4096];
-
-    while (socket.State == WebSocketState.Open)
-    {
-        var result = await socket.ReceiveAsync(buffer, context.RequestAborted);
-        if (result.MessageType == WebSocketMessageType.Close)
-        {
-            await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
-            break;
-        }
-
-        // TODO: parse JSON ("reserveSeat" / "seatAction") og svar som gRPC-operationerne.
-        // Indtil videre sendes beskeden bare tilbage (echo).
-        await socket.SendAsync(buffer.AsMemory(0, result.Count), WebSocketMessageType.Text, true, context.RequestAborted);
-    }
+    await handler.HandleAsync(socket, context.RequestAborted);
 });
 
 app.MapGet("/health", async (WsDbContext db) => new { postgres = await db.Database.CanConnectAsync() });
