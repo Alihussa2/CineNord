@@ -50,7 +50,6 @@ public static class SeatEventsEndpoint
         // 4. SSE-headers
         ctx.Response.Headers.ContentType = "text/event-stream";
         ctx.Response.Headers.CacheControl = "no-cache";
-        ctx.Response.Headers["X-Accel-Buffering"] = "no";
 
         // Første besked: fortæl klienten hvilken forestilling den følger, og at den skal prøve igen efter 3 sek.
         var hello = JsonSerializer.Serialize(new
