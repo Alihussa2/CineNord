@@ -1,0 +1,817 @@
+{
+  "info": {
+    "_postman_id": "43eff9c8-674d-50cc-bb8a-2aba017d23f1",
+    "name": "CineNord SOAP – BookingService",
+    "description": "Positive og negative tests af CineNords SOAP-API (billetbooking).\n\nStart databasen med `docker compose up -d` og API'et med `dotnet run` i Soap/CineNord.Soap.\nKør hele collectionen i rækkefølge (Run collection): de positive tests gemmer id'er, som de negative bruger.\n\nSOAP 1.1: alle faults returneres med HTTP 500 – undtagen ugyldig XML, som SoapCore svarer med 400.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Positive tests",
+      "item": [
+        {
+          "name": "WSDL – hent kontrakten",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx?wsdl",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ],
+              "query": [
+                {
+                  "key": "wsdl",
+                  "value": null
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const wsdl = pm.response.text();",
+                  "pm.test(\"WSDL indeholder alle 4 operationer\", () => {",
+                  "  [\"GetBooking\", \"GetAvailableSeats\", \"CreateBooking\", \"CancelBooking\"].forEach(op =>",
+                  "    pm.expect(wsdl).to.include(`<wsdl:operation name=\"${op}\"`));",
+                  "});",
+                  "pm.test(\"WSDL indeholder de 3 faults\", () => {",
+                  "  [\"BookingNotFoundFault\", \"SeatAlreadyBookedFault\", \"InvalidInputFault\"].forEach(f =>",
+                  "    pm.expect(wsdl).to.include(f));",
+                  "});",
+                  "pm.test(\"Sikkerhedsheader Content-Security-Policy\", () => pm.response.to.have.header(\"Content-Security-Policy\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetAvailableSeats – ledige sæder i forestilling 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/GetAvailableSeats\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:GetAvailableSeats>\n      <b:screeningId>{{screeningId}}</b:screeningId>\n    </b:GetAvailableSeats>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ingen fault\", () => pm.expect(pm.response.text()).to.not.include(\"<s:Fault>\"));",
+                  "const seats = pm.response.text().match(/<SeatId>(\\d+)<\\/SeatId>/g) || [];",
+                  "pm.test(\"Returnerer mindst ét ledigt sæde\", () => pm.expect(seats.length).to.be.above(0));",
+                  "// Gem det sidste ledige sæde til CreateBooking",
+                  "const last = seats[seats.length - 1].replace(/\\D/g, \"\");",
+                  "pm.collectionVariables.set(\"freeSeatId\", last);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CreateBooking – book et ledigt sæde",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/CreateBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:CreateBooking>\n      <b:screeningId>{{screeningId}}</b:screeningId>\n      <b:seatId>{{freeSeatId}}</b:seatId>\n      <b:customerEmail>test@example.com</b:customerEmail>\n    </b:CreateBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ingen fault\", () => pm.expect(pm.response.text()).to.not.include(\"<s:Fault>\"));",
+                  "const body = pm.response.text();",
+                  "pm.test(\"Status er Active\", () => pm.expect(body).to.include(\"<Status>Active</Status>\"));",
+                  "const id = body.match(/<BookingId>(\\d+)<\\/BookingId>/)[1];",
+                  "pm.collectionVariables.set(\"createdBookingId\", id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetBooking – hent den nye booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/GetBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:GetBooking>\n      <b:bookingId>{{createdBookingId}}</b:bookingId>\n    </b:GetBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ingen fault\", () => pm.expect(pm.response.text()).to.not.include(\"<s:Fault>\"));",
+                  "pm.test(\"Det er den rigtige booking\", () => pm.expect(pm.response.text()).to.include(`<BookingId>${pm.collectionVariables.get(\"createdBookingId\")}</BookingId>`));",
+                  "pm.test(\"E-mail er gemt\", () => pm.expect(pm.response.text()).to.include(\"<CustomerEmail>test@example.com</CustomerEmail>\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CancelBooking – annullér den nye booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/CancelBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:CancelBooking>\n      <b:bookingId>{{createdBookingId}}</b:bookingId>\n    </b:CancelBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ingen fault\", () => pm.expect(pm.response.text()).to.not.include(\"<s:Fault>\"));",
+                  "pm.test(\"Status er Cancelled\", () => pm.expect(pm.response.text()).to.include(\"<Status>Cancelled</Status>\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative tests",
+      "item": [
+        {
+          "name": "GetBooking – findes ikke (BookingNotFoundFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/GetBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:GetBooking>\n      <b:bookingId>999999</b:bookingId>\n    </b:GetBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: BookingNotFoundFault\", () => pm.expect(pm.response.text()).to.include(\"<BookingNotFoundFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"findes ikke\\\"\", () => pm.expect(pm.response.text()).to.include(\"findes ikke\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetBooking – negativt id (InvalidInputFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/GetBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:GetBooking>\n      <b:bookingId>-1</b:bookingId>\n    </b:GetBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: InvalidInputFault\", () => pm.expect(pm.response.text()).to.include(\"<InvalidInputFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"positivt heltal\\\"\", () => pm.expect(pm.response.text()).to.include(\"positivt heltal\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetAvailableSeats – forestilling findes ikke (InvalidInputFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/GetAvailableSeats\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:GetAvailableSeats>\n      <b:screeningId>999</b:screeningId>\n    </b:GetAvailableSeats>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: InvalidInputFault\", () => pm.expect(pm.response.text()).to.include(\"<InvalidInputFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"findes ikke\\\"\", () => pm.expect(pm.response.text()).to.include(\"findes ikke\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CreateBooking – sædet er optaget (SeatAlreadyBookedFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/CreateBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:CreateBooking>\n      <b:screeningId>{{screeningId}}</b:screeningId>\n      <b:seatId>{{bookedSeatId}}</b:seatId>\n      <b:customerEmail>test@example.com</b:customerEmail>\n    </b:CreateBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: SeatAlreadyBookedFault\", () => pm.expect(pm.response.text()).to.include(\"<SeatAlreadyBookedFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"allerede booket\\\"\", () => pm.expect(pm.response.text()).to.include(\"allerede booket\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CreateBooking – sæde i forkert forestilling (InvalidInputFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/CreateBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:CreateBooking>\n      <b:screeningId>2</b:screeningId>\n      <b:seatId>{{bookedSeatId}}</b:seatId>\n      <b:customerEmail>test@example.com</b:customerEmail>\n    </b:CreateBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: InvalidInputFault\", () => pm.expect(pm.response.text()).to.include(\"<InvalidInputFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"findes ikke i forestilling\\\"\", () => pm.expect(pm.response.text()).to.include(\"findes ikke i forestilling\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CreateBooking – XSS i e-mail afvises (InvalidInputFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/CreateBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:CreateBooking>\n      <b:screeningId>{{screeningId}}</b:screeningId>\n      <b:seatId>{{freeSeatId}}</b:seatId>\n      <b:customerEmail>&lt;script&gt;alert(1)&lt;/script&gt;</b:customerEmail>\n    </b:CreateBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: InvalidInputFault\", () => pm.expect(pm.response.text()).to.include(\"<InvalidInputFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"gyldig e-mailadresse\\\"\", () => pm.expect(pm.response.text()).to.include(\"gyldig e-mailadresse\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CreateBooking – SQL-injection i e-mail afvises (InvalidInputFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/CreateBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:CreateBooking>\n      <b:screeningId>{{screeningId}}</b:screeningId>\n      <b:seatId>{{freeSeatId}}</b:seatId>\n      <b:customerEmail>x'; DROP TABLE \"Bookings\"; --</b:customerEmail>\n    </b:CreateBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: InvalidInputFault\", () => pm.expect(pm.response.text()).to.include(\"<InvalidInputFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"gyldig e-mailadresse\\\"\", () => pm.expect(pm.response.text()).to.include(\"gyldig e-mailadresse\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CreateBooking – tom e-mail (InvalidInputFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/CreateBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:CreateBooking>\n      <b:screeningId>{{screeningId}}</b:screeningId>\n      <b:seatId>{{freeSeatId}}</b:seatId>\n      <b:customerEmail></b:customerEmail>\n    </b:CreateBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: InvalidInputFault\", () => pm.expect(pm.response.text()).to.include(\"<InvalidInputFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"skal udfyldes\\\"\", () => pm.expect(pm.response.text()).to.include(\"skal udfyldes\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CancelBooking – allerede annulleret (BookingNotFoundFault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/CancelBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:CancelBooking>\n      <b:bookingId>{{createdBookingId}}</b:bookingId>\n    </b:CancelBooking>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fault-type: BookingNotFoundFault\", () => pm.expect(pm.response.text()).to.include(\"<BookingNotFoundFault\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"ingen aktiv booking\\\"\", () => pm.expect(pm.response.text()).to.include(\"ingen aktiv booking\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ugyldig XML (Client-fault, HTTP 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/GetBooking\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><b:GetBooking",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ukendt operation (Client-fault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"http://cinenord.dk/booking/IBookingService/DeleteEverything\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"http://cinenord.dk/booking\">\n  <soap:Body>\n    <b:DeleteEverything>\n    </b:DeleteEverything>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/BookingService.asmx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "BookingService.asmx"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Svaret er en SOAP Fault\", () => pm.expect(pm.response.text()).to.include(\"<s:Fault>\"));",
+                  "pm.test(\"Fejlbesked nævner \\\"No operation found\\\"\", () => pm.expect(pm.response.text()).to.include(\"No operation found\"));",
+                  "pm.test(\"Ingen stack trace i svaret\", () => pm.expect(pm.response.text()).to.not.include(\" at \"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5102"
+    },
+    {
+      "key": "screeningId",
+      "value": "1"
+    },
+    {
+      "key": "bookedSeatId",
+      "value": "1"
+    },
+    {
+      "key": "freeSeatId",
+      "value": ""
+    },
+    {
+      "key": "createdBookingId",
+      "value": ""
+    }
+  ]
+}
