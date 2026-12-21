@@ -1,0 +1,100 @@
+# CI-pipeline for CineNord
+# Koerer automatisk ved hver pull request til master og hver push til master.
+#  1. build      – bygger alle 7 projekter i CineNord.sln. Fejler hvis noget ikke kan kompilere.
+#  2. soap-tests – starter PostgreSQL + SOAP-API'et og koerer Postman-testene med Newman.
+# Flere API'er kan faa deres egne test-jobs efter samme opskrift som soap-tests.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+jobs:
+  build:
+    name: Build alle API'er
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hent koden
+        uses: actions/checkout@v4
+
+      - name: Installer .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Hent NuGet-pakker
+        run: dotnet restore CineNord.sln
+
+      - name: Byg hele solution
+        run: dotnet build CineNord.sln --no-restore --configuration Release
+
+  soap-tests:
+    name: SOAP – Postman-tests
+    needs: build
+    runs-on: ubuntu-latest
+
+    # Database til testen (samme bruger/password som i docker-compose.yml)
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: cinenord
+          POSTGRES_PASSWORD: cinenord
+          POSTGRES_DB: soap_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cinenord"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Hent koden
+        uses: actions/checkout@v4
+
+      - name: Findes der SOAP-tests?
+        id: check
+        run: |
+          if [ -f Soap/tests/CineNord.Soap.postman_collection.json ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Ingen SOAP-tests paa denne branch endnu - springer over."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Installer .NET 8
+        if: steps.check.outputs.found == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Byg SOAP-API'et
+        if: steps.check.outputs.found == 'true'
+        run: dotnet build Soap/CineNord.Soap --configuration Release
+
+      - name: Start SOAP-API'et i baggrunden
+        if: steps.check.outputs.found == 'true'
+        run: |
+          nohup dotnet run --project Soap/CineNord.Soap --configuration Release --no-build \
+            --urls http://localhost:5102 > soap.log 2>&1 &
+
+      - name: Vent til API'et svarer
+        if: steps.check.outputs.found == 'true'
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:5102/health; then echo; echo "API'et koerer"; exit 0; fi
+            sleep 2
+          done
+          echo "API'et startede ikke"; cat soap.log; exit 1
+
+      - name: Koer Postman-tests med Newman
+        if: steps.check.outputs.found == 'true'
+        run: npx --yes newman run Soap/tests/CineNord.Soap.postman_collection.json --reporters cli
+
+      - name: Vis API-log hvis noget fejlede
+        if: failure()
+        run: cat soap.log || true
