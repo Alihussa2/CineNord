@@ -7,6 +7,7 @@ type Query {
   customer(id: UUID!): Customer @cost(weight: "10")
   reviews(movieTitle: String, minRating: Int, skip: Int! = 0, take: Int! = 10): [Review!]!
     @cost(weight: "10")
+  shardStats: [ShardStats!]! @cost(weight: "10")
   shardFor(customerId: UUID!): Int!
 }
 
@@ -34,6 +35,12 @@ type Review {
   comment: String
   createdAt: DateTime!
   shard: Int!
+}
+
+type ShardStats {
+  shard: Int!
+  customers: Int!
+  reviews: Int!
 }
 
 input AddReviewInput {

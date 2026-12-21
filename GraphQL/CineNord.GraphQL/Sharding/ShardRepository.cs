@@ -21,9 +21,26 @@ public class ShardRepository(ShardRouter router)
         return await r.ReadAsync() ? ReadCustomer(r, shard) : null;
     }
 
-    public async Task<Customer> CreateCustomerAsync(string name, string email)
+    public Task<Customer> CreateCustomerAsync(string name, string email) =>
+        InsertCustomerAsync(Guid.NewGuid(), name, email);
+
+    // Antal kunder og anmeldelser i hver shard. Viser at data er fordelt paa alle 3.
+    public async Task<IReadOnlyList<ShardStats>> GetShardStatsAsync()
     {
-        var id = Guid.NewGuid();
+        var tasks = Enumerable.Range(0, router.ShardCount).Select(async shard =>
+        {
+            await using var conn = await OpenAsync(shard);
+            await using var cmd = new NpgsqlCommand(
+                "SELECT (SELECT count(*) FROM customers), (SELECT count(*) FROM reviews)", conn);
+            await using var r = await cmd.ExecuteReaderAsync();
+            await r.ReadAsync();
+            return new ShardStats(shard, (int)r.GetInt64(0), (int)r.GetInt64(1));
+        });
+        return await Task.WhenAll(tasks);
+    }
+
+    public async Task<Customer> InsertCustomerAsync(Guid id, string name, string email)
+    {
         var shard = router.GetShardIndex(id);
         await using var conn = await OpenAsync(shard);
         await using var cmd = new NpgsqlCommand(

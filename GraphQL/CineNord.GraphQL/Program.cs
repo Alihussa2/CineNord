@@ -38,6 +38,7 @@ using (var scope = app.Services.CreateScope())
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
     await ShardSchema.EnsureCreatedAsync(scope.ServiceProvider.GetRequiredService<ShardRouter>(), logger);
     await AuthSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AuthDbContext>(), app.Configuration, logger);
+    await DemoDataSeeder.SeedIfEmptyAsync(scope.ServiceProvider.GetRequiredService<ShardRepository>(), app.Configuration, logger);
 }
 
 app.UseAuthentication();
