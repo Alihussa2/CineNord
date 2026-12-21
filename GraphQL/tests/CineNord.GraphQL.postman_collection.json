@@ -1,0 +1,1392 @@
+{
+  "info": {
+    "_postman_id": "feeee4e4-5f5c-5dea-a613-ed3527c9486a",
+    "name": "CineNord GraphQL",
+    "description": "Positive og negative tests til CineNord GraphQL-API'et. Koer mappen i raekkefoelge (Run collection). Kraever: docker compose up -d og CineNord.GraphQL koerende paa http://localhost:5103.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Auth - login",
+      "item": [
+        {
+          "name": "Login - forkert password (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { login(username: \"{{username}}\", password: \"forkert-password\") }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er INVALID_CREDENTIALS\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - ukendt bruger (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { login(username: \"findes-ikke\", password: \"x\") }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er INVALID_CREDENTIALS\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);",
+                  "",
+                  "pm.test(\"Samme besked som forkert password (ingen brugernavn-gaetning)\", () =>",
+                  "    pm.expect(body.errors[0].message).to.eql(\"Forkert brugernavn eller adgangskode.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - mangler password (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { login(username: \"{{username}}\") }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Skemaet afviser manglende argument\", () => pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty);",
+                  "pm.test(\"Intet token udstedt\", () => pm.expect(body.data).to.be.undefined);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { login(username: \"{{username}}\", password: \"{{password}}\") }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "pm.test(\"Token er en streng paa 43 tegn\", () => {",
+                  "    pm.expect(body.data.login).to.be.a(\"string\");",
+                  "    pm.expect(body.data.login.length).to.eql(43);",
+                  "});",
+                  "pm.collectionVariables.set(\"token\", body.data.login);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Queries",
+      "item": [
+        {
+          "name": "reviews - side 1 (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { reviews(skip: 0, take: 3) { id shard movieTitle rating createdAt } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "const list = body.data.reviews;",
+                  "pm.test(\"Hoejst 3 anmeldelser\", () => pm.expect(list.length).to.be.at.most(3));",
+                  "pm.test(\"Nyeste foerst\", () => {",
+                  "    for (let i = 1; i < list.length; i++)",
+                  "        pm.expect(new Date(list[i - 1].createdAt) >= new Date(list[i].createdAt)).to.be.true;",
+                  "});",
+                  "pm.test(\"Shard er 0, 1 eller 2\", () => list.forEach(r => pm.expect([0, 1, 2]).to.include(r.shard)));",
+                  "pm.collectionVariables.set(\"page1\", JSON.stringify(list.map(r => r.shard + \":\" + r.id)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reviews - side 2 overlapper ikke side 1 (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { reviews(skip: 3, take: 3) { id shard } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "const page1 = JSON.parse(pm.collectionVariables.get(\"page1\") || \"[]\");",
+                  "pm.test(\"Ingen anmeldelse findes paa begge sider\", () =>",
+                  "    body.data.reviews.forEach(r => pm.expect(page1).to.not.include(r.shard + \":\" + r.id)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reviews - soegning paa filmtitel (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { reviews(movieTitle: \"film\", minRating: 1) { movieTitle rating } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "pm.test(\"Alle titler indeholder 'film'\", () =>",
+                  "    body.data.reviews.forEach(r => pm.expect(r.movieTitle.toLowerCase()).to.include(\"film\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reviews - SQL-injection i soegetekst (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { reviews(movieTitle: \"' OR 1=1 --\") { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl - teksten behandles som almindelig tekst\", () => pm.expect(body.errors).to.be.undefined);",
+                  "pm.test(\"Ingen resultater\", () => pm.expect(body.data.reviews).to.be.an(\"array\").that.is.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reviews - take 500 (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { reviews(take: 500) { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er VALIDATION_ERROR\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reviews - negativ skip (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { reviews(skip: -1) { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er VALIDATION_ERROR\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "customer - ukendt id giver null (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { customer(id: \"00000000-0000-0000-0000-000000000001\") { id name } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "pm.test(\"customer er null\", () => pm.expect(body.data.customer).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "customer - ugyldigt UUID (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { customer(id: \"ikke-et-uuid\") { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Skemaet afviser ugyldigt UUID\", () => pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty);",
+                  "pm.test(\"Fejlen handler om UUID\", () => pm.expect(body.errors[0].message).to.include(\"UUID\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Mutations (kraever login)",
+      "item": [
+        {
+          "name": "createCustomer - uden token (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { createCustomer(input: { name: \"Uden Login\", email: \"uden@cinenord.dk\" }) { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er AUTH_NOT_AUTHENTICATED\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"AUTH_NOT_AUTHENTICATED\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCustomer - falsk token (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer falsk-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { createCustomer(input: { name: \"Falsk\", email: \"falsk@cinenord.dk\" }) { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er AUTH_NOT_AUTHENTICATED\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"AUTH_NOT_AUTHENTICATED\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCustomer - ugyldig e-mail (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { createCustomer(input: { name: \"Test\", email: \"ikke-en-mail\" }) { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er VALIDATION_ERROR\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCustomer - tomt navn (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { createCustomer(input: { name: \"   \", email: \"tom@cinenord.dk\" }) { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er VALIDATION_ERROR\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCustomer - HTML i navn / XSS (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { createCustomer(input: { name: \"<script>alert(1)</script>\", email: \"xss@cinenord.dk\" }) { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er VALIDATION_ERROR\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCustomer (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: CreateCustomerInput!) { createCustomer(input: $input) { id name email shard } }",
+                "variables": "{\"input\": {\"name\": \"Postman Test\", \"email\": \"Postman@CineNord.dk\"}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "const c = body.data.createCustomer;",
+                  "pm.test(\"Kunden har et id\", () => pm.expect(c.id).to.match(/^[0-9a-f-]{36}$/));",
+                  "pm.test(\"E-mail er gemt med smaa bogstaver\", () => pm.expect(c.email).to.eql(c.email.toLowerCase()));",
+                  "pm.test(\"Shard er 0, 1 eller 2\", () => pm.expect([0, 1, 2]).to.include(c.shard));",
+                  "pm.collectionVariables.set(\"customerId\", c.id);",
+                  "pm.collectionVariables.set(\"customerShard\", c.shard);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "shardFor - samme shard som kunden (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query ($id: UUID!) { shardFor(customerId: $id) }",
+                "variables": "{\"id\": \"{{customerId}}\"}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Hash-funktionen peger paa samme shard som kunden blev gemt i\", () =>",
+                  "    pm.expect(body.data.shardFor).to.eql(Number(pm.collectionVariables.get(\"customerShard\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "customer - hent den nye kunde (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query ($id: UUID!) { customer(id: $id) { id name shard } }",
+                "variables": "{\"id\": \"{{customerId}}\"}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "pm.test(\"Samme kunde kommer tilbage\", () => pm.expect(body.data.customer.id).to.eql(pm.collectionVariables.get(\"customerId\")));",
+                  "pm.test(\"Hentet fra samme shard\", () =>",
+                  "    pm.expect(body.data.customer.shard).to.eql(Number(pm.collectionVariables.get(\"customerShard\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "addReview (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: AddReviewInput!) { addReview(input: $input) { id shard customerId movieTitle rating comment } }",
+                "variables": "{\"input\": {\"customerId\": \"{{customerId}}\", \"movieTitle\": \"Postman: The Movie\", \"rating\": 4, \"comment\": \"God film <3\"}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "const r = body.data.addReview;",
+                  "pm.test(\"Gemt i samme shard som kunden\", () => pm.expect(r.shard).to.eql(Number(pm.collectionVariables.get(\"customerShard\"))));",
+                  "pm.test(\"Rating og titel er gemt\", () => { pm.expect(r.rating).to.eql(4); pm.expect(r.movieTitle).to.eql(\"Postman: The Movie\"); });",
+                  "pm.test(\"'<3' er tilladt (ikke HTML)\", () => pm.expect(r.comment).to.eql(\"God film <3\"));",
+                  "pm.collectionVariables.set(\"reviewId\", r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "customer - med anmeldelser (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query ($id: UUID!) { customer(id: $id) { reviews { id movieTitle } } }",
+                "variables": "{\"id\": \"{{customerId}}\"}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "pm.test(\"Den nye anmeldelse er med\", () =>",
+                  "    pm.expect(body.data.customer.reviews.map(r => r.id)).to.include(Number(pm.collectionVariables.get(\"reviewId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "addReview - rating 9 (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: AddReviewInput!) { addReview(input: $input) { id } }",
+                "variables": "{\"input\": {\"customerId\": \"{{customerId}}\", \"movieTitle\": \"X\", \"rating\": 9}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er VALIDATION_ERROR\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "addReview - ukendt kunde (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: AddReviewInput!) { addReview(input: $input) { id } }",
+                "variables": "{\"input\": {\"customerId\": \"00000000-0000-0000-0000-000000000001\", \"movieTitle\": \"X\", \"rating\": 3}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er CUSTOMER_NOT_FOUND\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"CUSTOMER_NOT_FOUND\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "addReview - HTML i titel / XSS (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: AddReviewInput!) { addReview(input: $input) { id } }",
+                "variables": "{\"input\": {\"customerId\": \"{{customerId}}\", \"movieTitle\": \"<img src=x onerror=alert(1)>\", \"rating\": 3}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er VALIDATION_ERROR\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "addReview - uden token (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ($input: AddReviewInput!) { addReview(input: $input) { id } }",
+                "variables": "{\"input\": {\"customerId\": \"{{customerId}}\", \"movieTitle\": \"X\", \"rating\": 3}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er AUTH_NOT_AUTHENTICATED\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"AUTH_NOT_AUTHENTICATED\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Auth - logout",
+      "item": [
+        {
+          "name": "Logout - uden token (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { logout }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er AUTH_NOT_AUTHENTICATED\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"AUTH_NOT_AUTHENTICATED\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { logout }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "pm.test(\"logout returnerer true\", () => pm.expect(body.data.logout).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout - samme token igen (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { logout }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er AUTH_NOT_AUTHENTICATED\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"AUTH_NOT_AUTHENTICATED\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCustomer - med udlogget token (negativ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { createCustomer(input: { name: \"Efter Logout\", email: \"efter@cinenord.dk\" }) { id } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Fejlkode er AUTH_NOT_AUTHENTICATED\", () => pm.expect(body.errors[0].extensions.code).to.eql(\"AUTH_NOT_AUTHENTICATED\"));",
+                  "pm.test(\"Ingen data\", () => pm.expect(body.data).to.be.null);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5103"
+    },
+    {
+      "key": "username",
+      "value": "dani"
+    },
+    {
+      "key": "password",
+      "value": "CineNord-Test-2026"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": ""
+    },
+    {
+      "key": "customerShard",
+      "value": ""
+    },
+    {
+      "key": "reviewId",
+      "value": ""
+    },
+    {
+      "key": "page1",
+      "value": ""
+    }
+  ]
+}
