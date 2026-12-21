@@ -24,6 +24,10 @@ public class Query
         return repo.SearchReviewsAsync(title, minRating, s, t);
     }
 
+    // Antal kunder og anmeldelser i hver af de 3 shards.
+    public Task<IReadOnlyList<ShardStats>> ShardStats([Service] ShardRepository repo) =>
+        repo.GetShardStatsAsync();
+
     // Hjaelpefelt til demo: hvilken shard et id ville havne i.
     public int ShardFor(Guid customerId, [Service] ShardRouter router) => router.GetShardIndex(customerId);
 }

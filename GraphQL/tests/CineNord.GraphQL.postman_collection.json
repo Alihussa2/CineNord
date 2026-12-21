@@ -1353,9 +1353,383 @@
           ]
         }
       ]
+    },
+    {
+      "name": "5. Sharding (3 shards)",
+      "item": [
+        {
+          "name": "shardStats - alle 3 shards har data (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { shardStats { shard customers reviews } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "const stats = body.data.shardStats;",
+                  "pm.test(\"Der er praecis 3 shards (0, 1, 2)\", () => pm.expect(stats.map(s => s.shard)).to.eql([0, 1, 2]));",
+                  "pm.test(\"Hver shard har kunder\", () => stats.forEach(s => pm.expect(s.customers, \"shard \" + s.shard).to.be.above(0)));",
+                  "pm.test(\"Hver shard har anmeldelser\", () => stats.forEach(s => pm.expect(s.reviews, \"shard \" + s.shard).to.be.above(0)));",
+                  "pm.collectionVariables.set(\"statsBefore\", JSON.stringify(stats));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reviews - resultat indeholder data fra alle 3 shards (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { reviews(take: 50) { id shard } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "const shards = [...new Set(body.data.reviews.map(r => r.shard))].sort();",
+                  "pm.test(\"Anmeldelser fra shard 0, 1 og 2 er samlet i et svar\", () => pm.expect(shards).to.eql([0, 1, 2]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login igen (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { login(username: \"{{username}}\", password: \"{{password}}\") }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Token modtaget\", () => pm.expect(body.data.login).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"token\", body.data.login);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCustomer x6 - hver kunde gemmes i den shard, hash peger paa (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation {\n  c0: createCustomer(input: { name: \"Shard Test 0\", email: \"shardtest0@cinenord.dk\" }) { id shard }\n  c1: createCustomer(input: { name: \"Shard Test 1\", email: \"shardtest1@cinenord.dk\" }) { id shard }\n  c2: createCustomer(input: { name: \"Shard Test 2\", email: \"shardtest2@cinenord.dk\" }) { id shard }\n  c3: createCustomer(input: { name: \"Shard Test 3\", email: \"shardtest3@cinenord.dk\" }) { id shard }\n  c4: createCustomer(input: { name: \"Shard Test 4\", email: \"shardtest4@cinenord.dk\" }) { id shard }\n  c5: createCustomer(input: { name: \"Shard Test 5\", email: \"shardtest5@cinenord.dk\" }) { id shard }\n}",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "for (let i = 0; i < 6; i++) {",
+                  "    const c = body.data[\"c\" + i];",
+                  "    pm.test(\"Kunde \" + i + \" har shard 0-2\", () => pm.expect([0, 1, 2]).to.include(c.shard));",
+                  "    pm.collectionVariables.set(\"id\" + i, c.id);",
+                  "    pm.collectionVariables.set(\"shard\" + i, c.shard);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "customer x6 - hentes fra samme shard som de blev gemt i (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query ($id0: UUID!, $id1: UUID!, $id2: UUID!, $id3: UUID!, $id4: UUID!, $id5: UUID!) {\n  c0: customer(id: $id0) { id shard }\n  h0: shardFor(customerId: $id0)\n  c1: customer(id: $id1) { id shard }\n  h1: shardFor(customerId: $id1)\n  c2: customer(id: $id2) { id shard }\n  h2: shardFor(customerId: $id2)\n  c3: customer(id: $id3) { id shard }\n  h3: shardFor(customerId: $id3)\n  c4: customer(id: $id4) { id shard }\n  h4: shardFor(customerId: $id4)\n  c5: customer(id: $id5) { id shard }\n  h5: shardFor(customerId: $id5)\n}",
+                "variables": "{\"id0\": \"{{id0}}\", \"id1\": \"{{id1}}\", \"id2\": \"{{id2}}\", \"id3\": \"{{id3}}\", \"id4\": \"{{id4}}\", \"id5\": \"{{id5}}\"}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"Ingen fejl\", () => pm.expect(body.errors).to.be.undefined);",
+                  "for (let i = 0; i < 6; i++) {",
+                  "    const saved = Number(pm.collectionVariables.get(\"shard\" + i));",
+                  "    pm.test(\"Kunde \" + i + \": findes, hentet fra shard \" + saved + \", og hash (shardFor) peger samme sted\", () => {",
+                  "        pm.expect(body.data[\"c\" + i].id).to.eql(pm.collectionVariables.get(\"id\" + i));",
+                  "        pm.expect(body.data[\"c\" + i].shard).to.eql(saved);",
+                  "        pm.expect(body.data[\"h\" + i]).to.eql(saved);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "shardStats - de 6 nye kunder er talt i de rigtige shards (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { shardStats { shard customers } }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const before = JSON.parse(pm.collectionVariables.get(\"statsBefore\"));",
+                  "const added = [0, 0, 0];",
+                  "for (let i = 0; i < 6; i++) added[Number(pm.collectionVariables.get(\"shard\" + i))]++;",
+                  "body.data.shardStats.forEach(s => {",
+                  "    pm.test(\"Shard \" + s.shard + \": \" + before[s.shard].customers + \" + \" + added[s.shard] + \" kunder\", () =>",
+                  "        pm.expect(s.customers).to.eql(before[s.shard].customers + added[s.shard]));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout (positiv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation { logout }",
+                "variables": "{}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"logout returnerer true\", () => pm.expect(pm.response.json().data.logout).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
+    {
+      "key": "id0",
+      "value": ""
+    },
+    {
+      "key": "id1",
+      "value": ""
+    },
+    {
+      "key": "id2",
+      "value": ""
+    },
+    {
+      "key": "id3",
+      "value": ""
+    },
+    {
+      "key": "id4",
+      "value": ""
+    },
+    {
+      "key": "id5",
+      "value": ""
+    },
+    {
+      "key": "shard0",
+      "value": ""
+    },
+    {
+      "key": "shard1",
+      "value": ""
+    },
+    {
+      "key": "shard2",
+      "value": ""
+    },
+    {
+      "key": "shard3",
+      "value": ""
+    },
+    {
+      "key": "shard4",
+      "value": ""
+    },
+    {
+      "key": "shard5",
+      "value": ""
+    },
+    {
+      "key": "statsBefore",
+      "value": ""
+    },
     {
       "key": "baseUrl",
       "value": "http://localhost:5103"

@@ -17,6 +17,8 @@ public class Customer
         repo.GetReviewsForCustomerAsync(Id);
 }
 
+public record ShardStats(int Shard, int Customers, int Reviews);
+
 public class Review
 {
     // Lokalt id i shardens tabel. Samme id kan findes i flere shards: (Shard, Id) er unik.
