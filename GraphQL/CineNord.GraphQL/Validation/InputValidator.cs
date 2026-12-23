@@ -32,20 +32,20 @@ public static partial class InputValidator
         return v.ToLowerInvariant();
     }
 
-    public static short Rating(int value) =>
-        value is >= 1 and <= 5 ? (short)value : throw Invalid("rating skal vaere mellem 1 og 5.");
+    public static short Rating(int value, string field = "rating") =>
+        value is >= 1 and <= 5 ? (short)value : throw Invalid($"{field} skal være mellem 1 og 5.");
 
     public static (int Skip, int Take) Paging(int skip, int take)
     {
-        if (skip < 0) throw Invalid("skip maa ikke vaere negativ.");
-        if (take is < 1 or > 50) throw Invalid("take skal vaere mellem 1 og 50.");
+        if (skip < 0) throw Invalid("skip må ikke være negativ.");
+        if (take is < 1 or > 50) throw Invalid("take skal være mellem 1 og 50.");
         return (skip, take);
     }
 
     private static string CheckText(string v, string field, int maxLength)
     {
-        if (v.Length > maxLength) throw Invalid($"{field} maa hoejst vaere {maxLength} tegn.");
-        if (HtmlTag().IsMatch(v)) throw Invalid($"{field} maa ikke indeholde HTML.");
+        if (v.Length > maxLength) throw Invalid($"{field} må højst være {maxLength} tegn.");
+        if (HtmlTag().IsMatch(v)) throw Invalid($"{field} må ikke indeholde HTML.");
         return v;
     }
 

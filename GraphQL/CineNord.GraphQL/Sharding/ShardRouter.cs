@@ -28,6 +28,4 @@ public class ShardRouter
         var value = BitConverter.ToUInt32(hash, 0);
         return (int)(value % (uint)_shards.Length);
     }
-
-    public string GetConnectionString(Guid customerId) => _shards[GetShardIndex(customerId)];
 }
