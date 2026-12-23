@@ -22,6 +22,8 @@ public class Mutation
         [Service] AuthDbContext db,
         [Service] TokenService tokens)
     {
+        username = InputValidator.RequiredText(username, "username", 50);
+        if (password.Length is 0 or > 100) throw InputValidator.Invalid("password skal være 1-100 tegn.");
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Username == username);
         var ok = BCrypt.Net.BCrypt.Verify(password, user?.PasswordHash ?? DummyHash);
 

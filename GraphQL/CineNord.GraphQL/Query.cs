@@ -19,7 +19,7 @@ public class Query
         int take = 10)
     {
         var title = InputValidator.OptionalText(movieTitle, "movieTitle", 200);
-        if (minRating is not null) InputValidator.Rating(minRating.Value);
+        if (minRating is not null) InputValidator.Rating(minRating.Value, "minRating");
         var (s, t) = InputValidator.Paging(skip, take);
         return repo.SearchReviewsAsync(title, minRating, s, t);
     }
