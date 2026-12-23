@@ -23,9 +23,6 @@ public class AuthController(
     [Consumes("application/x-www-form-urlencoded")]
     public async Task<IActionResult> Login([FromForm] LoginRequest request)
     {
-        // Et svar med token må aldrig caches
-        Response.Headers.CacheControl = "no-store";
-
         if (request.GrantType != "password")
             return BadRequest(new { error = "unsupported_grant_type" });
 
